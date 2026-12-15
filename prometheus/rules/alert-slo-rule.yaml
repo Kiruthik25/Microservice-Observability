@@ -1,0 +1,121 @@
+# Login SLO alerts
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: login-slo-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+
+spec:
+  groups:
+    - name: login-slo-alerts
+
+      rules:
+
+        - alert: LoginSLOFastBurn
+          expr: |
+            (
+              (sre:login_burn_rate:ratio1h > 14.4)
+              and
+              (sre:login_burn_rate:ratio5m > 14.4)
+            )
+            or
+            (
+              (sre:login_burn_rate:ratio6h > 6)
+              and
+              (sre:login_burn_rate:ratio30m > 6)
+            )
+
+          labels:
+            severity: critical
+            service: auth-service
+
+          annotations:
+            summary: "Login SLO fast error budget burn"
+            description: |
+              Both the 1h and 5m burn rates exceed 14.4x,
+              or both the 6h and 30m burn rates exceed 6x.
+
+        - alert: LoginSLOSlowBurn
+          expr: |
+            (
+              (sre:login_burn_rate:ratio24h > 3)
+              and
+              (sre:login_burn_rate:ratio2h > 3)
+            )
+            or
+            (
+              (sre:login_burn_rate:ratio3d > 1)
+              and
+              (sre:login_burn_rate:ratio6h > 1)
+            )
+
+          labels:
+            severity: warning
+            service: auth-service
+
+          annotations:
+            summary: "Login SLO sustained error budget burn"
+            description: |
+              Both the 24h and 2h burn rates exceed 3x,
+              or both the 3d and 6h burn rates exceed 1x.
+
+
+        - alert: LoginErrorBudgetLow
+          expr: |
+            sre:login_budget_remaining:ratio30d < 0.2
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: auth-service
+
+          annotations:
+            summary: "Login error budget below 20%"
+
+
+        - alert: LoginErrorBudgetExhausted
+          expr: |
+            sre:login_budget_remaining:ratio30d <= 0
+
+          labels:
+            severity: critical
+            service: auth-service
+
+          annotations:
+            summary: "Login error budget exhausted"
+
+
+        - alert: LoginSLAViolation
+          expr: |
+            sre:login_sli:ratio30d
+            <
+            sre:login_sla:target
+
+          for: 5m
+
+          labels:
+            severity: critical
+            service: auth-service
+
+          annotations:
+            summary: "Simulated login SLA violated"
+
+
+        - alert: LoginSLITelemetryMissing
+          expr: |
+            absent(auth_login_attempts_total{
+              namespace="ecommerce"
+            })
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: auth-service
+
+          annotations:
+            summary: "Login SLI telemetry missing"

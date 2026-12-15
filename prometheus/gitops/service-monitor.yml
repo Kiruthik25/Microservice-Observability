@@ -1,0 +1,36 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: boutique-services
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - boutique
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [frontend, gateway, auth, product-service, order-service, orders, user-service]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+    - port: metrics
+      path: /metrics
+      interval: 15s
+      metricRelabelings:
+        - sourceLabels: [__name__, status]
+          regex: 'frontend_http_.+;(.+)'
+          targetLabel: status_code
+          replacement: '$1'
+        - sourceLabels: [__name__]
+          regex: frontend_http_response_count_total
+          targetLabel: __name__
+          replacement: http_requests_total
+        - sourceLabels: [__name__]
+          regex: frontend_http_response_time_seconds_hist_(bucket|sum|count)
+          targetLabel: __name__
+          replacement: 'http_request_duration_seconds_$1'

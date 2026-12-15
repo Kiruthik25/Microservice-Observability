@@ -1,0 +1,56 @@
+Boutique Service logs in Grafana
+Cluster: kind-kind
+
+1. Install Loki in monitoring. A single replica stores logs on a 5 GiB
+   local volume. The internal gateway handles writes and queries.
+
+   helm upgrade --install loki loki --repo https://grafana-community.github.io/helm-charts --version 21.6.6 --kube-context kind-kind -n monitoring -f loki/loki-values.yaml
+
+2. Grant read access to pods and container logs in boutique, then install
+   Alloy. It selects pods behind auth, boutique-postgres, frontend, gateway,
+   order-service, orders, product-service, and user-service. Container logs
+   carry the Kubernetes Service name in the service label.
+
+   kubectl --context kind-kind apply -f loki/alloy-rbac.yaml
+   helm upgrade --install alloy alloy --repo https://grafana.github.io/helm-charts --version 1.16.0 --kube-context kind-kind -n monitoring -f loki/alloy-values.yaml
+
+3. Register Loki with Grafana. Open http://localhost:3001 and choose
+   Explore > Loki. Filter on service to select a single Service.
+
+   kubectl --context kind-kind apply -f grafana/datasources/grafana-datasource.yaml
+   kubectl --context kind-kind -n monitoring port-forward svc/kube-prometheus-stack-grafana 3001:80
+
+   All eight       {namespace="boutique", service=~".+"}
+   Frontend        {namespace="boutique", service="frontend"}
+   Auth            {namespace="boutique", service="auth"}
+   Gateway         {namespace="boutique", service="gateway"}
+   Products        {namespace="boutique", service="product-service"}
+   Order service   {namespace="boutique", service="order-service"}
+   Orders          {namespace="boutique", service="orders"}
+   User service    {namespace="boutique", service="user-service"}
+   PostgreSQL      {namespace="boutique", service="boutique-postgres"}
+
+Loki was reset with a new volume. Alloy can re-read log lines still
+available from the eight pods. To check fresh logs, load the frontend
+then select Last 15 minutes in Grafana Explore. Expand the time range
+for services that have received little recent traffic.
+
+Troubleshooting: "failed to create fsnotify watcher: too many open files"
+The kind host uses fs.inotify.max_user_instances = 512 in
+/etc/sysctl.d/90-kind-inotify.conf. Check the active value with:
+  docker exec kind-control-plane sysctl fs.inotify.max_user_instances
+
+Troubleshooting: Orders, products, and user-service logs were missing
+Alloy had opened all three container streams. Kubernetes showed startup
+logs from December 6 and no lines in the last 15 minutes. The older entries
+were also missing from a 48-hour Loki query while they were buffered.
+
+I flushed Loki's buffered chunks to persistent storage and reran the query.
+All three services returned their startup logs. In Grafana Explore, choose
+Last 2 days and run:
+  {namespace="boutique", service=~"orders|product-service|user-service"}
+
+To repeat the flush if the same issue recurs, run the port-forward in one
+terminal and the curl command in another:
+  kubectl --context kind-kind -n monitoring port-forward pod/loki-0 18112:3100
+  curl -fsS -X POST http://127.0.0.1:18112/flush

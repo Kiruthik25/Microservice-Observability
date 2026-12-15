@@ -1,0 +1,378 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: api-latency-slo-rules
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+
+spec:
+  groups:
+    - name: api-latency-slo
+      interval: 1m
+
+      rules:
+
+        # ========================================
+        # SLO, SLA AND LATENCY TARGETS
+        # ========================================
+
+        - record: sre:api_latency_slo:target
+          expr: vector(0.95)
+
+        - record: sre:api_latency_sla:target
+          expr: vector(0.90)
+
+        - record: sre:api_latency_threshold:seconds
+          expr: vector(0.3)
+
+        # ========================================
+        # TOTAL ELIGIBLE REQUESTS
+        # ========================================
+
+        - record: sre:api_latency_eligible:count30d
+          expr: |
+            sum(
+              increase(
+                product_api_request_duration_seconds_count{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[30d]
+              )
+            )
+
+        # ========================================
+        # GOOD REQUESTS - WITHIN 300ms
+        # ========================================
+
+        - record: sre:api_latency_good:count30d
+          expr: |
+            sum(
+              increase(
+                product_api_request_duration_seconds_bucket{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure",
+                  le="0.3"
+                }[30d]
+              )
+            )
+
+        # ========================================
+        # BAD REQUESTS - ABOVE 300ms
+        # ========================================
+
+        - record: sre:api_latency_bad:count30d
+          expr: |
+            sre:api_latency_eligible:count30d
+            -
+            sre:api_latency_good:count30d
+
+        # ========================================
+        # ACTUAL LATENCY SLI
+        # ========================================
+
+        - record: sre:api_latency_sli:ratio30d
+          expr: |
+            sre:api_latency_good:count30d
+            /
+            (sre:api_latency_eligible:count30d > 0)
+
+        # ========================================
+        # LATENCY ERROR RATIO
+        # ========================================
+
+        - record: sre:api_latency_error:ratio30d
+          expr: |
+            sre:api_latency_bad:count30d
+            /
+            (sre:api_latency_eligible:count30d > 0)
+
+        # ========================================
+        # SLO AND SLA COMPLIANCE
+        # ========================================
+
+        - record: sre:api_latency_slo:compliance
+          expr: |
+            sre:api_latency_sli:ratio30d
+            >= bool
+            sre:api_latency_slo:target
+
+        - record: sre:api_latency_sla:compliance
+          expr: |
+            sre:api_latency_sli:ratio30d
+            >= bool
+            sre:api_latency_sla:target
+
+        # ========================================
+        # ERROR BUDGET RATIO
+        # ========================================
+
+        - record: sre:api_latency_budget:ratio
+          expr: |
+            1 - sre:api_latency_slo:target
+
+        # ========================================
+        # ALLOWED SLOW REQUESTS
+        # ========================================
+
+        - record: sre:api_latency_budget_allowed:count30d
+          expr: |
+            sre:api_latency_eligible:count30d
+            *
+            sre:api_latency_budget:ratio
+
+        # ========================================
+        # CONSUMED SLOW REQUESTS
+        # ========================================
+
+        - record: sre:api_latency_budget_consumed:count30d
+          expr: |
+            sre:api_latency_bad:count30d
+
+        # ========================================
+        # REMAINING SLOW REQUESTS
+        # ========================================
+
+        - record: sre:api_latency_budget_remaining:count30d
+          expr: |
+            sre:api_latency_budget_allowed:count30d
+            -
+            sre:api_latency_bad:count30d
+
+        # ========================================
+        # ERROR BUDGET CONSUMED
+        # ========================================
+
+        - record: sre:api_latency_budget_consumed:ratio30d
+          expr: |
+            sre:api_latency_bad:count30d
+            /
+            (sre:api_latency_budget_allowed:count30d > 0)
+
+        # ========================================
+        # ERROR BUDGET REMAINING
+        # ========================================
+
+        - record: sre:api_latency_budget_remaining:ratio30d
+          expr: |
+            1 - sre:api_latency_budget_consumed:ratio30d
+              # ========================================
+        # BURN RATE - 5 MINUTES
+        # ========================================
+
+        - record: sre:api_latency_burn_rate:ratio5m
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(
+                  product_api_request_duration_seconds_bucket{
+                    namespace="ecommerce",
+                    outcome=~"success|system_failure",
+                    le="0.3"
+                  }[5m]
+                ))
+                /
+                (
+                  sum(rate(
+                    product_api_request_duration_seconds_count{
+                      namespace="ecommerce",
+                      outcome=~"success|system_failure"
+                    }[5m]
+                  )) > 0
+                )
+              )
+            )
+            / sre:api_latency_budget:ratio
+
+        # ========================================
+        # BURN RATE - 30 MINUTES
+        # ========================================
+
+        - record: sre:api_latency_burn_rate:ratio30m
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(
+                  product_api_request_duration_seconds_bucket{
+                    namespace="ecommerce",
+                    outcome=~"success|system_failure",
+                    le="0.3"
+                  }[30m]
+                ))
+                /
+                (
+                  sum(rate(
+                    product_api_request_duration_seconds_count{
+                      namespace="ecommerce",
+                      outcome=~"success|system_failure"
+                    }[30m]
+                  )) > 0
+                )
+              )
+            )
+            / sre:api_latency_budget:ratio
+
+        # ========================================
+        # BURN RATE - 1 HOUR
+        # ========================================
+
+        - record: sre:api_latency_burn_rate:ratio1h
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(
+                  product_api_request_duration_seconds_bucket{
+                    namespace="ecommerce",
+                    outcome=~"success|system_failure",
+                    le="0.3"
+                  }[1h]
+                ))
+                /
+                (
+                  sum(rate(
+                    product_api_request_duration_seconds_count{
+                      namespace="ecommerce",
+                      outcome=~"success|system_failure"
+                    }[1h]
+                  )) > 0
+                )
+              )
+            )
+            / sre:api_latency_budget:ratio
+
+        # ========================================
+        # BURN RATE - 2 HOURS
+        # ========================================
+
+        - record: sre:api_latency_burn_rate:ratio2h
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(
+                  product_api_request_duration_seconds_bucket{
+                    namespace="ecommerce",
+                    outcome=~"success|system_failure",
+                    le="0.3"
+                  }[2h]
+                ))
+                /
+                (
+                  sum(rate(
+                    product_api_request_duration_seconds_count{
+                      namespace="ecommerce",
+                      outcome=~"success|system_failure"
+                    }[2h]
+                  )) > 0
+                )
+              )
+            )
+            / sre:api_latency_budget:ratio
+
+        # ========================================
+        # BURN RATE - 6 HOURS
+        # ========================================
+
+        - record: sre:api_latency_burn_rate:ratio6h
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(
+                  product_api_request_duration_seconds_bucket{
+                    namespace="ecommerce",
+                    outcome=~"success|system_failure",
+                    le="0.3"
+                  }[6h]
+                ))
+                /
+                (
+                  sum(rate(
+                    product_api_request_duration_seconds_count{
+                      namespace="ecommerce",
+                      outcome=~"success|system_failure"
+                    }[6h]
+                  )) > 0
+                )
+              )
+            )
+            / sre:api_latency_budget:ratio
+
+        # ========================================
+        # BURN RATE - 24 HOURS
+        # ========================================
+
+        - record: sre:api_latency_burn_rate:ratio24h
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(
+                  product_api_request_duration_seconds_bucket{
+                    namespace="ecommerce",
+                    outcome=~"success|system_failure",
+                    le="0.3"
+                  }[24h]
+                ))
+                /
+                (
+                  sum(rate(
+                    product_api_request_duration_seconds_count{
+                      namespace="ecommerce",
+                      outcome=~"success|system_failure"
+                    }[24h]
+                  )) > 0
+                )
+              )
+            )
+            / sre:api_latency_budget:ratio
+
+        # ========================================
+        # BURN RATE - 3 DAYS
+        # ========================================
+
+        - record: sre:api_latency_burn_rate:ratio3d
+          expr: |
+            (
+              1 -
+              (
+                sum(rate(
+                  product_api_request_duration_seconds_bucket{
+                    namespace="ecommerce",
+                    outcome=~"success|system_failure",
+                    le="0.3"
+                  }[3d]
+                ))
+                /
+                (
+                  sum(rate(
+                    product_api_request_duration_seconds_count{
+                      namespace="ecommerce",
+                      outcome=~"success|system_failure"
+                    }[3d]
+                  )) > 0
+                )
+              )
+            )
+            / sre:api_latency_budget:ratio
+
+        # ========================================
+        # ESTIMATED BUDGET EXHAUSTION
+        # ========================================
+
+        - record: sre:api_latency_budget_exhaustion:seconds
+          expr: |
+            (
+              2592000
+              *
+              clamp_min(
+                sre:api_latency_budget_remaining:ratio30d,
+                0
+              )
+            )
+            /
+            (sre:api_latency_burn_rate:ratio1h > 0)

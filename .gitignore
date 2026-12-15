@@ -1,0 +1,52 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Kubernetes
+*.kubeconfig
+
+# Docker
+.dockerignore
+
+# Logs
+*.log
+
+# Environment variables
+.env
+
+# Environment-local GitOps credentials
+/gitops/overlays/*/secrets.env
+
+# refference docs
+
+boutiq-slo.txt
+boutiq.txt
+jage-setup.txt
+login-slo.txt
+resuem.txt
+sre.txt
+
+graphify-out/*
+
+.ruff_cache/*

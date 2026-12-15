@@ -1,0 +1,684 @@
+{
+  "profile": "breakpoint",
+  "quick": false,
+  "baseUrl": "http://127.0.0.1:3000",
+  "settings": {
+    "executor": "ramping-arrival-rate",
+    "startRate": 5,
+    "stages": [
+      {
+        "duration": "120s",
+        "target": 5
+      },
+      {
+        "duration": "120s",
+        "target": 10
+      },
+      {
+        "duration": "120s",
+        "target": 15
+      },
+      {
+        "duration": "120s",
+        "target": 20
+      },
+      {
+        "duration": "120s",
+        "target": 25
+      },
+      {
+        "duration": "120s",
+        "target": 30
+      },
+      {
+        "duration": "120s",
+        "target": 35
+      },
+      {
+        "duration": "120s",
+        "target": 40
+      }
+    ],
+    "startTime": "5162s",
+    "gracefulStop": "0s",
+    "timeUnit": "1s",
+    "preAllocatedVUs": 5,
+    "maxVUs": 50
+  },
+  "summary": {
+    "requests": 0,
+    "plannedWindowSeconds": 960,
+    "requestsPerSecondOverPlannedWindow": 0,
+    "p95Ms": null,
+    "failureRate": null,
+    "droppedIterations": 0,
+    "failedThresholds": []
+  },
+  "metrics": {
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "max": 0
+      },
+      "thresholds": {
+        "p(95)<=3000": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        },
+        "rate<0.20": {
+          "ok": true
+        }
+      }
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate>0.99": {
+          "ok": true
+        }
+      }
+    },
+    "iterations": {
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      }
+    },
+    "dropped_iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "fromIterationsPerSecond": 5,
+      "targetIterationsPerSecond": 5,
+      "metrics": {
+        "http_reqs": {
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          },
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 0,
+            "rate": 0
+          }
+        },
+        "http_req_duration": {
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          },
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "p(99)": 0,
+            "max": 0,
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+          }
+        },
+        "http_req_failed": {
+          "thresholds": {
+            "rate<0.20": {
+              "ok": true
+            },
+            "rate<0.01": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          }
+        },
+        "checks": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "fails": 0,
+            "rate": 0,
+            "passes": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "fromIterationsPerSecond": 5,
+      "targetIterationsPerSecond": 10,
+      "metrics": {
+        "http_reqs": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 0,
+            "rate": 0
+          },
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "values": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+          },
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          },
+          "type": "trend",
+          "contains": "time"
+        },
+        "http_req_failed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate<0.01": {
+              "ok": true
+            },
+            "rate<0.20": {
+              "ok": true
+            }
+          }
+        },
+        "checks": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "fromIterationsPerSecond": 10,
+      "targetIterationsPerSecond": 15,
+      "metrics": {
+        "http_reqs": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 0,
+            "rate": 0
+          },
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+          },
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_failed": {
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate<0.01": {
+              "ok": true
+            },
+            "rate<0.20": {
+              "ok": true
+            }
+          },
+          "type": "rate"
+        },
+        "checks": {
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          },
+          "type": "rate"
+        }
+      }
+    },
+    {
+      "fromIterationsPerSecond": 15,
+      "targetIterationsPerSecond": 20,
+      "metrics": {
+        "http_reqs": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 0,
+            "rate": 0
+          },
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+          },
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_failed": {
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate<0.01": {
+              "ok": true
+            },
+            "rate<0.20": {
+              "ok": true
+            }
+          },
+          "type": "rate"
+        },
+        "checks": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "passes": 0,
+            "fails": 0,
+            "rate": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "fromIterationsPerSecond": 20,
+      "targetIterationsPerSecond": 25,
+      "metrics": {
+        "http_reqs": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "count": 0
+          },
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "max": 0,
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0
+          },
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_failed": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate<0.01": {
+              "ok": true
+            },
+            "rate<0.20": {
+              "ok": true
+            }
+          }
+        },
+        "checks": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "fromIterationsPerSecond": 25,
+      "targetIterationsPerSecond": 30,
+      "metrics": {
+        "http_reqs": {
+          "values": {
+            "count": 0,
+            "rate": 0
+          },
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          },
+          "type": "counter",
+          "contains": "default"
+        },
+        "http_req_duration": {
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          },
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+          }
+        },
+        "http_req_failed": {
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate<0.20": {
+              "ok": true
+            },
+            "rate<0.01": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default"
+        },
+        "checks": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "fails": 0,
+            "rate": 0,
+            "passes": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "fromIterationsPerSecond": 30,
+      "targetIterationsPerSecond": 35,
+      "metrics": {
+        "http_reqs": {
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "count": 0
+          },
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          },
+          "type": "counter"
+        },
+        "http_req_duration": {
+          "values": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+          },
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          },
+          "type": "trend",
+          "contains": "time"
+        },
+        "http_req_failed": {
+          "thresholds": {
+            "rate<0.01": {
+              "ok": true
+            },
+            "rate<0.20": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          }
+        },
+        "checks": {
+          "type": "rate",
+          "contains": "default",
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "fromIterationsPerSecond": 35,
+      "targetIterationsPerSecond": 40,
+      "metrics": {
+        "http_reqs": {
+          "type": "counter",
+          "contains": "default",
+          "values": {
+            "count": 0,
+            "rate": 0
+          },
+          "thresholds": {
+            "count>=0": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_duration": {
+          "type": "trend",
+          "contains": "time",
+          "values": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0,
+            "avg": 0,
+            "med": 0
+          },
+          "thresholds": {
+            "p(95)<=3000": {
+              "ok": true
+            }
+          }
+        },
+        "http_req_failed": {
+          "contains": "default",
+          "values": {
+            "fails": 0,
+            "rate": 0,
+            "passes": 0
+          },
+          "thresholds": {
+            "rate<0.01": {
+              "ok": true
+            },
+            "rate<0.20": {
+              "ok": true
+            }
+          },
+          "type": "rate"
+        },
+        "checks": {
+          "values": {
+            "rate": 0,
+            "passes": 0,
+            "fails": 0
+          },
+          "thresholds": {
+            "rate>0.99": {
+              "ok": true
+            }
+          },
+          "type": "rate",
+          "contains": "default"
+        }
+      }
+    }
+  ]
+}

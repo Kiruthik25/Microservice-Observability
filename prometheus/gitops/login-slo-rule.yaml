@@ -1,0 +1,273 @@
+# Login Success Reliability. Change the SLO and simulated SLA targets independently.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: boutique-login-slo
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+  - name: boutique-login-slo
+    interval: 1m
+    rules:
+    - record: sre:login_slo:target
+      expr: vector(0.999)
+      labels: &id001
+        service: auth
+        namespace: boutique
+    - record: sre:login_sla:target
+      expr: vector(0.999)
+      labels: *id001
+    - record: sre:login_alert_minimum:count
+      expr: vector(100)
+      labels: *id001
+    - record: sre:login_telemetry:ready
+      expr: min by (namespace, service) ((max by (namespace, service, pod) (up{namespace="boutique",service="auth",endpoint="http"})) * on (namespace, service, pod) (count by (namespace,
+        service, pod) (max by (namespace, service, pod, outcome) (auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome=~"success|system_failure|rejected"}))
+        == bool 3 or on (namespace, service, pod) (0 * (max by (namespace, service, pod) (up{namespace="boutique",service="auth",endpoint="http"}))))) or (0 * sre:login_slo:target)
+    - record: sre:login_telemetry:minutes30d
+      expr: sum_over_time(sre:login_telemetry:ready[30d])
+    - record: sre:login_coverage:status
+      expr: (sre:login_telemetry:minutes30d >= bool 43200) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_success:count30d
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[30d])))
+    - record: sre:login_failure:count30d
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[30d])))
+    - record: sre:login_rejected:count30d
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="rejected"}[30d])))
+    - record: sre:login_eligible:count30d
+      expr: sre:login_success:count30d + sre:login_failure:count30d
+    - record: sre:login_attempts:count30d
+      expr: sre:login_eligible:count30d + sre:login_rejected:count30d
+    - record: sre:login_sli:ratio30d
+      expr: (sre:login_success:count30d / (sre:login_eligible:count30d > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_error:ratio30d
+      expr: (sre:login_failure:count30d / (sre:login_eligible:count30d > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_slo:compliance
+      expr: sre:login_sli:ratio30d >= bool sre:login_slo:target
+    - record: sre:login_sla:compliance
+      expr: sre:login_sli:ratio30d >= bool sre:login_sla:target
+    - record: sre:login_budget:ratio
+      expr: round(1 - sre:login_slo:target, 1e-12)
+    - record: sre:login_budget_allowed:count30d
+      expr: sre:login_eligible:count30d * sre:login_budget:ratio
+    - record: sre:login_budget_consumed:count30d
+      expr: sre:login_failure:count30d
+    - record: sre:login_budget_remaining:count30d
+      expr: sre:login_budget_allowed:count30d - sre:login_budget_consumed:count30d
+    - record: sre:login_budget_consumed:ratio30d
+      expr: (sre:login_budget_consumed:count30d / (sre:login_budget_allowed:count30d > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_budget_remaining:ratio30d
+      expr: 1 - sre:login_budget_consumed:ratio30d
+    - record: sre:login_budget:policy
+      expr: 2 * (sre:login_budget_remaining:ratio30d > bool 0) + (sre:login_budget_remaining:ratio30d >= bool 0.2) + (sre:login_budget_remaining:ratio30d > bool 0.5)
+    - record: sre:login_budget:exhausted
+      expr: sre:login_budget_remaining:ratio30d <= bool 0
+    - record: sre:login_failure:rate5m
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[5m])))
+    - record: sre:login_eligible:rate5m
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[5m])))
+        + sre:login_failure:rate5m
+    - record: sre:login_burn_rate:ratio5m
+      expr: (sre:login_failure:rate5m / (sre:login_eligible:rate5m > 0) / (sre:login_budget:ratio > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_volume:count5m
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[5m])))
+        + sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[5m])))
+    - record: sre:login_failure:rate30m
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[30m])))
+    - record: sre:login_eligible:rate30m
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[30m])))
+        + sre:login_failure:rate30m
+    - record: sre:login_burn_rate:ratio30m
+      expr: (sre:login_failure:rate30m / (sre:login_eligible:rate30m > 0) / (sre:login_budget:ratio > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_volume:count30m
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[30m])))
+        + sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[30m])))
+    - record: sre:login_failure:rate1h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[1h])))
+    - record: sre:login_eligible:rate1h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[1h])))
+        + sre:login_failure:rate1h
+    - record: sre:login_burn_rate:ratio1h
+      expr: (sre:login_failure:rate1h / (sre:login_eligible:rate1h > 0) / (sre:login_budget:ratio > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_volume:count1h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[1h])))
+        + sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[1h])))
+    - record: sre:login_failure:rate2h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[2h])))
+    - record: sre:login_eligible:rate2h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[2h])))
+        + sre:login_failure:rate2h
+    - record: sre:login_burn_rate:ratio2h
+      expr: (sre:login_failure:rate2h / (sre:login_eligible:rate2h > 0) / (sre:login_budget:ratio > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_volume:count2h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[2h])))
+        + sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[2h])))
+    - record: sre:login_failure:rate6h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[6h])))
+    - record: sre:login_eligible:rate6h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[6h])))
+        + sre:login_failure:rate6h
+    - record: sre:login_burn_rate:ratio6h
+      expr: (sre:login_failure:rate6h / (sre:login_eligible:rate6h > 0) / (sre:login_budget:ratio > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_volume:count6h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[6h])))
+        + sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[6h])))
+    - record: sre:login_failure:rate24h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[24h])))
+    - record: sre:login_eligible:rate24h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[24h])))
+        + sre:login_failure:rate24h
+    - record: sre:login_burn_rate:ratio24h
+      expr: (sre:login_failure:rate24h / (sre:login_eligible:rate24h > 0) / (sre:login_budget:ratio > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_volume:count24h
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[24h])))
+        + sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[24h])))
+    - record: sre:login_failure:rate3d
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[3d])))
+    - record: sre:login_eligible:rate3d
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[3d])))
+        + sre:login_failure:rate3d
+    - record: sre:login_burn_rate:ratio3d
+      expr: (sre:login_failure:rate3d / (sre:login_eligible:rate3d > 0) / (sre:login_budget:ratio > 0)) and (sre:login_telemetry:ready == 1)
+    - record: sre:login_volume:count3d
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="success"}[3d])))
+        + sum by (namespace, service) (max by (namespace, service, pod) (increase(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="system_failure"}[3d])))
+    - record: sre:login_success:rate5m
+      expr: sre:login_eligible:rate5m - sre:login_failure:rate5m
+    - record: sre:login_rejected:rate5m
+      expr: sum by (namespace, service) (max by (namespace, service, pod) (rate(auth_login_attempts_total{namespace="boutique",service="auth",endpoint="http",outcome="rejected"}[5m])))
+    - record: sre:login_forecast_full:seconds1h
+      expr: |-
+        ((2592000 / (sre:login_burn_rate:ratio1h > 0)) and (sre:login_volume:count1h >= sre:login_alert_minimum:count))
+        or ((-1 + 0 * (sre:login_burn_rate:ratio1h == 0)) and (sre:login_volume:count1h >= sre:login_alert_minimum:count))
+        or ((-2 + 0 * (sre:login_volume:count1h < sre:login_alert_minimum:count)) and (sre:login_telemetry:ready == 1))
+        or (-3 + 0 * sre:login_slo:target)
+    - record: sre:login_forecast_remaining:seconds1h
+      expr: |-
+        (0 * (sre:login_budget_remaining:ratio30d <= 0))
+        or ((sre:login_budget_remaining:ratio30d > 0) * (sre:login_forecast_full:seconds1h > 0))
+        or (sre:login_forecast_full:seconds1h < 0)
+        or (-3 + 0 * sre:login_slo:target)
+    - record: sre:login_forecast_full:seconds6h
+      expr: |-
+        ((2592000 / (sre:login_burn_rate:ratio6h > 0)) and (sre:login_volume:count6h >= sre:login_alert_minimum:count))
+        or ((-1 + 0 * (sre:login_burn_rate:ratio6h == 0)) and (sre:login_volume:count6h >= sre:login_alert_minimum:count))
+        or ((-2 + 0 * (sre:login_volume:count6h < sre:login_alert_minimum:count)) and (sre:login_telemetry:ready == 1))
+        or (-3 + 0 * sre:login_slo:target)
+    - record: sre:login_forecast_remaining:seconds6h
+      expr: |-
+        (0 * (sre:login_budget_remaining:ratio30d <= 0))
+        or ((sre:login_budget_remaining:ratio30d > 0) * (sre:login_forecast_full:seconds6h > 0))
+        or (sre:login_forecast_full:seconds6h < 0)
+        or (-3 + 0 * sre:login_slo:target)
+    - record: sre:login_burn_pair_1h_5m:status
+      expr: ((sre:login_burn_rate:ratio1h > bool 14.4) * (sre:login_burn_rate:ratio5m > bool 14.4) and ((sre:login_volume:count1h >= sre:login_alert_minimum:count) and (sre:login_volume:count5m
+        >= sre:login_alert_minimum:count))) or (0 * sre:login_slo:target - 1)
+    - record: sre:login_burn_pair_6h_30m:status
+      expr: ((sre:login_burn_rate:ratio6h > bool 6) * (sre:login_burn_rate:ratio30m > bool 6) and ((sre:login_volume:count6h >= sre:login_alert_minimum:count) and (sre:login_volume:count30m
+        >= sre:login_alert_minimum:count))) or (0 * sre:login_slo:target - 1)
+    - record: sre:login_burn_pair_24h_2h:status
+      expr: ((sre:login_burn_rate:ratio24h > bool 3) * (sre:login_burn_rate:ratio2h > bool 3) and ((sre:login_volume:count24h >= sre:login_alert_minimum:count) and (sre:login_volume:count2h
+        >= sre:login_alert_minimum:count))) or (0 * sre:login_slo:target - 1)
+    - record: sre:login_burn_pair_3d_6h:status
+      expr: ((sre:login_burn_rate:ratio3d > bool 1) * (sre:login_burn_rate:ratio6h > bool 1) and ((sre:login_volume:count3d >= sre:login_alert_minimum:count) and (sre:login_volume:count6h
+        >= sre:login_alert_minimum:count))) or (0 * sre:login_slo:target - 1)
+  - name: boutique-login-alerts
+    interval: 1m
+    rules:
+    - alert: LoginSLOFastBurnCritical
+      expr: ((sre:login_burn_pair_1h_5m:status == 1) or (sre:login_burn_pair_6h_30m:status == 1))
+      for: 1m
+      labels:
+        severity: critical
+        slo_id: login-success
+      annotations:
+        summary: Login error budget is burning rapidly
+        description: "Both windows in a critical pair exceed 14.4\xD7 (1h/5m) or 6\xD7 (6h/30m)."
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md
+    - alert: LoginSLOSlowBurnWarning
+      expr: ((sre:login_burn_pair_24h_2h:status == 1) or (sre:login_burn_pair_3d_6h:status == 1)) unless ((sre:login_burn_pair_1h_5m:status == 1) or (sre:login_burn_pair_6h_30m:status
+        == 1))
+      for: 5m
+      labels:
+        severity: warning
+        slo_id: login-success
+      annotations:
+        summary: Sustained login error budget burn
+        description: "Both windows in a warning pair exceed 3\xD7 (24h/2h) or 1\xD7 (3d/6h)."
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md
+    - alert: LoginErrorBudgetLow
+      expr: (sre:login_budget_remaining:ratio30d >= 0.2) and (sre:login_budget_remaining:ratio30d < 0.5) and (sre:login_eligible:count30d >= sre:login_alert_minimum:count) unless (((sre:login_burn_pair_1h_5m:status
+        == 1) or (sre:login_burn_pair_6h_30m:status == 1)) or ((sre:login_burn_pair_24h_2h:status == 1) or (sre:login_burn_pair_3d_6h:status == 1)))
+      for: 5m
+      labels:
+        severity: info
+        slo_id: login-success
+        budget_level: advisory
+      annotations:
+        summary: Login error budget is low
+        description: Review the remaining rolling request budget and the release policy.
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md
+    - alert: LoginErrorBudgetLow
+      expr: (sre:login_budget_remaining:ratio30d > 0) and (sre:login_budget_remaining:ratio30d < 0.2) and (sre:login_eligible:count30d >= sre:login_alert_minimum:count) unless (((sre:login_burn_pair_1h_5m:status
+        == 1) or (sre:login_burn_pair_6h_30m:status == 1)) or ((sre:login_burn_pair_24h_2h:status == 1) or (sre:login_burn_pair_3d_6h:status == 1)))
+      for: 5m
+      labels:
+        severity: warning
+        slo_id: login-success
+        budget_level: warning
+      annotations:
+        summary: Login error budget is low
+        description: Review the remaining rolling request budget and the release policy.
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md
+    - alert: LoginErrorBudgetExhausted
+      expr: (sre:login_budget_remaining:ratio30d <= 0) and (sre:login_eligible:count30d >= sre:login_alert_minimum:count)
+      for: 5m
+      labels:
+        severity: critical
+        slo_id: login-success
+      annotations:
+        summary: Login error budget exhausted
+        description: The observed rolling request budget is zero or negative.
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md
+    - alert: LoginSLOViolation
+      expr: (sre:login_slo:compliance == 0) and (sre:login_eligible:count30d >= sre:login_alert_minimum:count)
+      for: 15m
+      labels:
+        severity: critical
+        slo_id: login-success
+      annotations:
+        summary: Login SLO target breached
+        description: Measured eligible login success is below the target. Check the dashboard for full or partial coverage.
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md
+    - alert: LoginSLAViolation
+      expr: (sre:login_sla:compliance == 0) and (sre:login_eligible:count30d >= sre:login_alert_minimum:count) unless ((sre:login_slo:target == sre:login_sla:target) and (sre:login_slo:compliance
+        == 0))
+      for: 15m
+      labels:
+        severity: critical
+        slo_id: login-success
+      annotations:
+        summary: Login SLA target breached
+        description: Measured eligible login success is below the target. Check the dashboard for full or partial coverage.
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md
+    - alert: LoginSLITelemetryMissing
+      expr: sre:login_telemetry:ready == 0
+      for: 5m
+      labels:
+        severity: warning
+        slo_id: login-success
+      annotations:
+        summary: Login reliability telemetry is incomplete
+        description: No auth target is discoverable, a discovered pod cannot be scraped, or an expected outcome series is missing.
+        dashboard_url: /d/auth-login-sre/authentication-service-e28094-sre-and-reliability
+        runbook_url: https://github.com/Kiruthik25/cloud-native-platform/blob/main/docs/runbooks/login-reliability.md

@@ -1,0 +1,60 @@
+{
+  "quick": true,
+  "baseUrl": "http://127.0.0.1:18376",
+  "profiles": {
+    "smoke": {
+      "requests": 15,
+      "plannedWindowSeconds": 5,
+      "requestsPerSecondOverPlannedWindow": 3,
+      "p95Ms": 93.2562515999999,
+      "failureRate": 0,
+      "droppedIterations": 0,
+      "failedThresholds": []
+    },
+    "average": {
+      "requests": 120,
+      "plannedWindowSeconds": 8,
+      "requestsPerSecondOverPlannedWindow": 15,
+      "p95Ms": 26.488319799999996,
+      "failureRate": 0,
+      "droppedIterations": 0,
+      "failedThresholds": []
+    },
+    "soak": {
+      "requests": 150,
+      "plannedWindowSeconds": 10,
+      "requestsPerSecondOverPlannedWindow": 15,
+      "p95Ms": 27.439098299999984,
+      "failureRate": 0,
+      "droppedIterations": 0,
+      "failedThresholds": []
+    },
+    "stress": {
+      "requests": 597,
+      "plannedWindowSeconds": 21,
+      "requestsPerSecondOverPlannedWindow": 28.428571428571427,
+      "p95Ms": 24.66725,
+      "failureRate": 0,
+      "droppedIterations": 0,
+      "failedThresholds": []
+    },
+    "spike": {
+      "requests": 417,
+      "plannedWindowSeconds": 14,
+      "requestsPerSecondOverPlannedWindow": 29.785714285714285,
+      "p95Ms": 21.706612,
+      "failureRate": 0,
+      "droppedIterations": 0,
+      "failedThresholds": []
+    },
+    "breakpoint": {
+      "requests": 372,
+      "plannedWindowSeconds": 15,
+      "requestsPerSecondOverPlannedWindow": 24.8,
+      "p95Ms": 18.530600749999998,
+      "failureRate": 0,
+      "droppedIterations": 0,
+      "failedThresholds": []
+    }
+  }
+}

@@ -1,0 +1,454 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: product-slo-rules
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+
+spec:
+  groups:
+    - name: product-slo
+      interval: 1m
+
+      rules:
+
+        # ========================================
+        # SLO AND SLA TARGETS
+        # ========================================
+
+        - record: sre:product_slo:target
+          expr: vector(0.999)
+
+        - record: sre:product_sla:target
+          expr: vector(0.999)
+
+        # ========================================
+        # PRODUCT REQUEST COUNTS
+        # ========================================
+
+        - record: sre:product_success:count30d
+          expr: |
+            sum(
+              increase(
+                product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome="success"
+                }[30d]
+              )
+            )
+
+        - record: sre:product_failure:count30d
+          expr: |
+            sum(
+              increase(
+                product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome="system_failure"
+                }[30d]
+              )
+            )
+
+        - record: sre:product_rejected:count30d
+          expr: |
+            sum(
+              increase(
+                product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome="rejected"
+                }[30d]
+              )
+            )
+
+        - record: sre:product_eligible:count30d
+          expr: |
+            sre:product_success:count30d
+            +
+            sre:product_failure:count30d
+
+        # ========================================
+        # ACTUAL SLI
+        # ========================================
+
+        - record: sre:product_sli:ratio30d
+          expr: |
+            sre:product_success:count30d
+            /
+            (sre:product_eligible:count30d > 0)
+
+        # ========================================
+        # ERROR RATIO
+        # ========================================
+
+        - record: sre:product_error:ratio30d
+          expr: |
+            sre:product_failure:count30d
+            /
+            (sre:product_eligible:count30d > 0)
+
+        # ========================================
+        # SLO AND SLA COMPLIANCE
+        # ========================================
+
+        - record: sre:product_slo:compliance
+          expr: |
+            sre:product_sli:ratio30d
+            >= bool
+            sre:product_slo:target
+
+        - record: sre:product_sla:compliance
+          expr: |
+            sre:product_sli:ratio30d
+            >= bool
+            sre:product_sla:target
+
+        # ========================================
+        # ERROR BUDGET
+        # ========================================
+
+        - record: sre:product_budget:ratio
+          expr: |
+            1 - sre:product_slo:target
+
+        - record: sre:product_budget_allowed:count30d
+          expr: |
+            sre:product_eligible:count30d
+            *
+            sre:product_budget:ratio
+
+        - record: sre:product_budget_consumed:count30d
+          expr: |
+            sre:product_failure:count30d
+
+        - record: sre:product_budget_remaining:count30d
+          expr: |
+            sre:product_budget_allowed:count30d
+            -
+            sre:product_failure:count30d
+
+        - record: sre:product_budget_consumed:ratio30d
+          expr: |
+            sre:product_failure:count30d
+            /
+            (sre:product_budget_allowed:count30d > 0)
+
+        - record: sre:product_budget_remaining:ratio30d
+          expr: |
+            1 - sre:product_budget_consumed:ratio30d
+
+        # ========================================
+        # BURN RATE - 5 MINUTES
+        # ========================================
+
+        - record: sre:product_burn_rate:ratio5m
+          expr: |
+            (
+              sum(rate(product_api_requests_total{
+                namespace="ecommerce",
+                outcome="system_failure"
+              }[5m]))
+              /
+              (
+                sum(rate(product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[5m])) > 0
+              )
+            )
+            / sre:product_budget:ratio
+
+        # ========================================
+        # BURN RATE - 30 MINUTES
+        # ========================================
+
+        - record: sre:product_burn_rate:ratio30m
+          expr: |
+            (
+              sum(rate(product_api_requests_total{
+                namespace="ecommerce",
+                outcome="system_failure"
+              }[30m]))
+              /
+              (
+                sum(rate(product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[30m])) > 0
+              )
+            )
+            / sre:product_budget:ratio
+
+        # ========================================
+        # BURN RATE - 1 HOUR
+        # ========================================
+
+        - record: sre:product_burn_rate:ratio1h
+          expr: |
+            (
+              sum(rate(product_api_requests_total{
+                namespace="ecommerce",
+                outcome="system_failure"
+              }[1h]))
+              /
+              (
+                sum(rate(product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[1h])) > 0
+              )
+            )
+            / sre:product_budget:ratio
+
+        # ========================================
+        # BURN RATE - 2 HOURS
+        # ========================================
+
+        - record: sre:product_burn_rate:ratio2h
+          expr: |
+            (
+              sum(rate(product_api_requests_total{
+                namespace="ecommerce",
+                outcome="system_failure"
+              }[2h]))
+              /
+              (
+                sum(rate(product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[2h])) > 0
+              )
+            )
+            / sre:product_budget:ratio
+
+        # ========================================
+        # BURN RATE - 6 HOURS
+        # ========================================
+
+        - record: sre:product_burn_rate:ratio6h
+          expr: |
+            (
+              sum(rate(product_api_requests_total{
+                namespace="ecommerce",
+                outcome="system_failure"
+              }[6h]))
+              /
+              (
+                sum(rate(product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[6h])) > 0
+              )
+            )
+            / sre:product_budget:ratio
+
+        # ========================================
+        # BURN RATE - 24 HOURS
+        # ========================================
+
+        - record: sre:product_burn_rate:ratio24h
+          expr: |
+            (
+              sum(rate(product_api_requests_total{
+                namespace="ecommerce",
+                outcome="system_failure"
+              }[24h]))
+              /
+              (
+                sum(rate(product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[24h])) > 0
+              )
+            )
+            / sre:product_budget:ratio
+
+        # ========================================
+        # BURN RATE - 3 DAYS
+        # ========================================
+
+        - record: sre:product_burn_rate:ratio3d
+          expr: |
+            (
+              sum(rate(product_api_requests_total{
+                namespace="ecommerce",
+                outcome="system_failure"
+              }[3d]))
+              /
+              (
+                sum(rate(product_api_requests_total{
+                  namespace="ecommerce",
+                  outcome=~"success|system_failure"
+                }[3d])) > 0
+              )
+            )
+            / sre:product_budget:ratio
+
+        # ========================================
+        # ESTIMATED BUDGET EXHAUSTION (SECONDS)
+        # ========================================
+
+        - record: sre:product_budget_exhaustion:seconds
+          expr: |
+            (
+              2592000
+              *
+              clamp_min(
+                sre:product_budget_remaining:ratio30d,
+                0
+              )
+            )
+            /
+            (sre:product_burn_rate:ratio1h > 0)
+
+              # ========================================
+        # CRITICAL BURN RATE ALERT
+        # ========================================
+
+        - alert: ProductSLOFastBurnCritical
+
+          expr: |
+            (
+              sre:product_burn_rate:ratio1h > 14.4
+              and
+              sre:product_burn_rate:ratio5m > 14.4
+            )
+            or
+            (
+              sre:product_burn_rate:ratio6h > 6
+              and
+              sre:product_burn_rate:ratio30m > 6
+            )
+
+          labels:
+            severity: critical
+            service: product-service
+            slo_id: product-api-success
+
+          annotations:
+            summary: "Product API error budget burning rapidly"
+
+            description: |
+              Product API reliability is degrading.
+              Multi-window critical burn-rate threshold exceeded.
+
+        # ========================================
+        # WARNING BURN RATE ALERT
+        # ========================================
+
+        - alert: ProductSLOSlowBurnWarning
+
+          expr: |
+            (
+              sre:product_burn_rate:ratio24h > 3
+              and
+              sre:product_burn_rate:ratio2h > 3
+            )
+            or
+            (
+              sre:product_burn_rate:ratio3d > 1
+              and
+              sre:product_burn_rate:ratio6h > 1
+            )
+
+          labels:
+            severity: warning
+            service: product-service
+            slo_id: product-api-success
+
+          annotations:
+            summary: "Product API sustained error budget burn"
+
+            description: |
+              Product API is consuming its error budget
+              faster than the sustainable rate.
+
+        # ========================================
+        # ERROR BUDGET LOW
+        # ========================================
+
+        - alert: ProductErrorBudgetLow
+
+          expr: |
+            sre:product_budget_remaining:ratio30d < 0.2
+            and
+            sre:product_budget_remaining:ratio30d > 0
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: product-service
+            slo_id: product-api-success
+
+          annotations:
+            summary: "Product API error budget below 20%"
+
+        # ========================================
+        # ERROR BUDGET EXHAUSTED
+        # ========================================
+
+        - alert: ProductErrorBudgetExhausted
+
+          expr: |
+            sre:product_budget_remaining:ratio30d <= 0
+
+          labels:
+            severity: critical
+            service: product-service
+            slo_id: product-api-success
+
+          annotations:
+            summary: "Product API error budget exhausted"
+
+            description: |
+              Prioritize reliability improvements
+              and restrict nonessential releases.
+
+        # ========================================
+        # SLO VIOLATION
+        # ========================================
+
+        - alert: ProductSLOViolation
+
+          expr: |
+            sre:product_sli:ratio30d
+            <
+            sre:product_slo:target
+
+          for: 5m
+
+          labels:
+            severity: critical
+            service: product-service
+            slo_id: product-api-success
+
+          annotations:
+            summary: "Product API success SLO violated"
+
+            description: |
+              Product API reliability is below
+              the configured SLO target.
+
+        # ========================================
+        # MISSING TELEMETRY
+        # ========================================
+
+        - alert: ProductSLITelemetryMissing
+
+          expr: |
+            absent(
+              product_api_requests_total{
+                namespace="ecommerce"
+              }
+            )
+
+          for: 5m
+
+          labels:
+            severity: warning
+            service: product-service
+            slo_id: product-api-success
+
+          annotations:
+            summary: "Product API SLI telemetry unavailable"

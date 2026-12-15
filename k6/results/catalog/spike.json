@@ -1,0 +1,130 @@
+{
+  "profile": "spike",
+  "quick": false,
+  "baseUrl": "http://127.0.0.1:3001",
+  "settings": {
+    "executor": "ramping-arrival-rate",
+    "startRate": 5,
+    "stages": [
+      {
+        "duration": "1s",
+        "target": 30
+      },
+      {
+        "duration": "30s",
+        "target": 30
+      },
+      {
+        "duration": "1s",
+        "target": 5
+      },
+      {
+        "duration": "120s",
+        "target": 5
+      }
+    ],
+    "startTime": "4980s",
+    "gracefulStop": "0s",
+    "timeUnit": "1s",
+    "preAllocatedVUs": 5,
+    "maxVUs": 50
+  },
+  "summary": {
+    "requests": 0,
+    "plannedWindowSeconds": 152,
+    "requestsPerSecondOverPlannedWindow": 0,
+    "p95Ms": null,
+    "failureRate": null,
+    "droppedIterations": 0,
+    "failedThresholds": []
+  },
+  "metrics": {
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "count": 0
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration": {
+      "thresholds": {
+        "p(95)<=3000": {
+          "ok": true
+        }
+      },
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 0,
+        "p(99)": 0,
+        "max": 0,
+        "avg": 0,
+        "med": 0,
+        "p(90)": 0
+      }
+    },
+    "http_req_failed": {
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate<0.20": {
+          "ok": true
+        },
+        "rate<0.01": {
+          "ok": true
+        }
+      },
+      "type": "rate"
+    },
+    "checks": {
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 0,
+        "passes": 0
+      },
+      "thresholds": {
+        "rate>0.99": {
+          "ok": true
+        }
+      },
+      "type": "rate"
+    },
+    "iterations": {
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "count": 0
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      },
+      "type": "counter"
+    },
+    "dropped_iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      }
+    }
+  }
+}

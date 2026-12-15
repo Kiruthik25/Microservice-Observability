@@ -1,0 +1,36 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: boutique-http-requests
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: boutique-http-requests
+      rules:
+        - record: boutique_job:http_requests:rate5m
+          expr: sum by (job) (rate(http_requests_total{namespace="boutique"}[5m]))
+        - record: boutique_job:http_success_ratio:rate5m
+          expr: |
+            (
+              sum by (job) (rate(http_requests_total{namespace="boutique",status_code=~"2.."}[5m]))
+              or 0 * boutique_job:http_requests:rate5m
+            ) / (boutique_job:http_requests:rate5m > 0)
+        - record: boutique_job:http_client_error_ratio:rate5m
+          expr: |
+            (
+              sum by (job) (rate(http_requests_total{namespace="boutique",status_code=~"4.."}[5m]))
+              or 0 * boutique_job:http_requests:rate5m
+            ) / (boutique_job:http_requests:rate5m > 0)
+        - record: boutique_job:http_server_error_ratio:rate5m
+          expr: |
+            (
+              sum by (job) (rate(http_requests_total{namespace="boutique",status_code=~"5.."}[5m]))
+              or 0 * boutique_job:http_requests:rate5m
+            ) / (boutique_job:http_requests:rate5m > 0)
+        - record: boutique_job_method_route_status:http_errors:rate5m
+          expr: |
+            sum by (job, method, route, status_code) (
+              rate(http_requests_total{namespace="boutique",status_code=~"[45].."}[5m])
+            )

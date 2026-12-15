@@ -1,0 +1,1040 @@
+{
+  "uid": "boutique-centralized-slo",
+  "title": "Boutique · Centralized SLOs",
+  "description": "Rolling 30-day SLO compliance and error budgets for login and the product API.",
+  "tags": [
+    "boutique",
+    "slo",
+    "sre"
+  ],
+  "schemaVersion": 39,
+  "version": 4,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "budget_pct",
+        "label": "What-if error budget (%)",
+        "type": "custom",
+        "query": "0.05,0.1,0.2,0.5,1,2,5,10",
+        "current": {
+          "text": "0.1",
+          "value": "0.1",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "0.05",
+            "value": "0.05",
+            "selected": false
+          },
+          {
+            "text": "0.1",
+            "value": "0.1",
+            "selected": true
+          },
+          {
+            "text": "0.2",
+            "value": "0.2",
+            "selected": false
+          },
+          {
+            "text": "0.5",
+            "value": "0.5",
+            "selected": false
+          },
+          {
+            "text": "1",
+            "value": "1",
+            "selected": false
+          },
+          {
+            "text": "2",
+            "value": "2",
+            "selected": false
+          },
+          {
+            "text": "5",
+            "value": "5",
+            "selected": false
+          },
+          {
+            "text": "10",
+            "value": "10",
+            "selected": false
+          }
+        ],
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 10,
+      "title": "Product request outcomes · selected range",
+      "type": "table",
+      "description": "Request increases by operation and outcome across the dashboard time range. Select a range spanning the test and its surrounding scrapes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum by (operation, outcome) (increase(product_api_requests_total{namespace=~\"boutique|\"}[$__range])))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "operation": "Operation",
+              "outcome": "Outcome",
+              "Value": "Requests",
+              "Value #A": "Requests"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 11,
+      "title": "Login outcomes · selected range",
+      "type": "stat",
+      "description": "Includes rejected logins for test verification.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 27,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum by (outcome) (increase(auth_login_attempts_total{namespace=~\"boutique|\"}[$__range])))",
+          "legendFormat": "{{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "3-second latency check · selected range",
+      "type": "stat",
+      "description": "Counts eligible requests from instances with the 3-second histogram bucket.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(round(sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[$__range]))), \"result\", \"At or below 3,000 ms\", \"__name__\", \".*\") or label_replace(round(clamp_min(sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[$__range]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[$__range])) - sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[$__range])), 0)), \"result\", \"Over 3,000 ms\", \"__name__\", \".*\")",
+          "legendFormat": "{{result}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 13,
+      "title": "Successful list requests · cumulative latency buckets",
+      "type": "table",
+      "description": "Use this panel to compare the histogram shape over the test window. Prometheus increase extrapolates between scrapes. The deterministic k6 profile verifies exact raw scrape deltas.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum by (le) (increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",operation=\"list_products\",outcome=\"success\",le=~\"0\\\\.1|0\\\\.2|0\\\\.3|0\\\\.5|1([.]0)?|3([.]0)?|\\\\+Inf\"}[$__range])))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "le": "Upper bound (seconds)",
+              "Value": "Requests",
+              "Value #A": "Requests"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 1,
+      "title": "Total SLOs",
+      "type": "stat",
+      "description": "Rolling 30-day compliance.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "vector(3)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Compliant",
+      "type": "stat",
+      "description": "Rolling 30-day compliance.",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum((label_replace((((max(sre:login_sli:ratio30d{namespace=~\"boutique|\"}) >= bool (max(sre:login_slo:target{namespace=~\"boutique|\"}) or vector(0.999))) or vector(-1))), \"slo\", \"Login success\", \"__name__\", \".*\") or label_replace(((((sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[30d])) / (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[30d])) > 0)) >= bool vector(0.999)) or vector(-1))), \"slo\", \"Product API success\", \"__name__\", \".*\") or label_replace(((((sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) / (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[30d]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) > 0)) >= bool vector(0.95)) or vector(-1))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\")) == bool 1)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Breached",
+      "type": "stat",
+      "description": "Rolling 30-day compliance.",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum((label_replace((((max(sre:login_sli:ratio30d{namespace=~\"boutique|\"}) >= bool (max(sre:login_slo:target{namespace=~\"boutique|\"}) or vector(0.999))) or vector(-1))), \"slo\", \"Login success\", \"__name__\", \".*\") or label_replace(((((sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[30d])) / (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[30d])) > 0)) >= bool vector(0.999)) or vector(-1))), \"slo\", \"Product API success\", \"__name__\", \".*\") or label_replace(((((sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) / (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[30d]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) > 0)) >= bool vector(0.95)) or vector(-1))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\")) == bool 0)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "No data",
+      "type": "stat",
+      "description": "Rolling 30-day compliance.",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum((label_replace((((max(sre:login_sli:ratio30d{namespace=~\"boutique|\"}) >= bool (max(sre:login_slo:target{namespace=~\"boutique|\"}) or vector(0.999))) or vector(-1))), \"slo\", \"Login success\", \"__name__\", \".*\") or label_replace(((((sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[30d])) / (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[30d])) > 0)) >= bool vector(0.999)) or vector(-1))), \"slo\", \"Product API success\", \"__name__\", \".*\") or label_replace(((((sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) / (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[30d]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) > 0)) >= bool vector(0.95)) or vector(-1))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\")) == bool -1)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "gray"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "SLO status · rolling 30 days",
+      "type": "table",
+      "description": "The latency SLI is the share of eligible requests at or below 3,000 ms. Rejected requests are excluded. No data means eligible telemetry is unavailable.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(label_replace((max(sre:login_sli:ratio30d{namespace=~\"boutique|\"}) or vector(-1)), \"slo\", \"Login success\", \"__name__\", \".*\"), \"slo_order\", \"1\", \"__name__\", \".*\") or label_replace(label_replace(((sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[30d])) / (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[30d])) > 0)) or vector(-1)), \"slo\", \"Product API success\", \"__name__\", \".*\"), \"slo_order\", \"2\", \"__name__\", \".*\") or label_replace(label_replace(((sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) / (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[30d]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) > 0)) or vector(-1)), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\"), \"slo_order\", \"3\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "label_replace(label_replace(((max(sre:login_slo:target{namespace=~\"boutique|\"}) or vector(0.999))), \"slo\", \"Login success\", \"__name__\", \".*\"), \"slo_order\", \"1\", \"__name__\", \".*\") or label_replace(label_replace((vector(0.999)), \"slo\", \"Product API success\", \"__name__\", \".*\"), \"slo_order\", \"2\", \"__name__\", \".*\") or label_replace(label_replace((vector(0.95)), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\"), \"slo_order\", \"3\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "expr": "label_replace(label_replace((((max(sre:login_sli:ratio30d{namespace=~\"boutique|\"}) >= bool (max(sre:login_slo:target{namespace=~\"boutique|\"}) or vector(0.999))) or vector(-1))), \"slo\", \"Login success\", \"__name__\", \".*\"), \"slo_order\", \"1\", \"__name__\", \".*\") or label_replace(label_replace(((((sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[30d])) / (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[30d])) > 0)) >= bool vector(0.999)) or vector(-1))), \"slo\", \"Product API success\", \"__name__\", \".*\"), \"slo_order\", \"2\", \"__name__\", \".*\") or label_replace(label_replace(((((sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) / (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[30d]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) > 0)) >= bool vector(0.95)) or vector(-1))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\"), \"slo_order\", \"3\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "slo_order",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "slo_order": true
+            },
+            "indexByName": {
+              "slo": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            },
+            "renameByName": {
+              "slo": "SLO",
+              "Value #A": "Actual SLI",
+              "Value #B": "Target",
+              "Value #C": "Status"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Actual SLI"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "No data",
+                        "color": "gray",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Target"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Breached",
+                        "color": "red",
+                        "index": 1
+                      },
+                      "1": {
+                        "text": "Compliant",
+                        "color": "green",
+                        "index": 2
+                      },
+                      "-1": {
+                        "text": "No data",
+                        "color": "gray",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Official error budget remaining",
+      "type": "bargauge",
+      "description": "Remaining share of each 30-day error budget. Negative values indicate overspend. Official budgets use each SLO target.",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace((100 * (1 - (1 - max(sre:login_sli:ratio30d{namespace=~\"boutique|\"})) / (1 - (max(sre:login_slo:target{namespace=~\"boutique|\"}) or vector(0.999))))), \"slo\", \"Login success\", \"__name__\", \".*\") or label_replace((100 * (1 - (1 - (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[30d])) / (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[30d])) > 0))) / (1 - vector(0.999)))), \"slo\", \"Product API success\", \"__name__\", \".*\") or label_replace((100 * (1 - (1 - (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) / (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[30d]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) > 0))) / (1 - vector(0.95)))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{slo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 20,
+                "color": "orange"
+              },
+              {
+                "value": 50,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "minVizHeight": 24,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "What-if error budget remaining",
+      "type": "bargauge",
+      "description": "Use the percentage selector to model an allowed error rate. The selected percentage applies to all rows in this panel.",
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(((100 * (1 - (1 - max(sre:login_sli:ratio30d{namespace=~\"boutique|\"})) / (${budget_pct:raw} / 100)))), \"slo\", \"Login success\", \"__name__\", \".*\") or label_replace(((100 * (1 - (1 - (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[30d])) / (sum(increase(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[30d])) > 0))) / (${budget_pct:raw} / 100)))), \"slo\", \"Product API success\", \"__name__\", \".*\") or label_replace(((100 * (1 - (1 - (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) / (sum(increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[30d]) and ignoring(le) increase(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[30d])) > 0))) / (${budget_pct:raw} / 100)))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{slo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 1,
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 20,
+                "color": "orange"
+              },
+              {
+                "value": 50,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "minVizHeight": 24,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "5m error budget burn rate",
+      "type": "timeseries",
+      "description": "A burn rate of 1× spends exactly the allowed budget at the observed error ratio.",
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace((max(sre:login_burn_rate:ratio5m{namespace=~\"boutique|\"})), \"slo\", \"Login success\", \"__name__\", \".*\") or label_replace((((1 - (sum(rate(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[5m])) / (sum(rate(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[5m])) > 0))) / (1 - vector(0.999)))), \"slo\", \"Product API success\", \"__name__\", \".*\") or label_replace((((1 - (sum(rate(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[5m])) / (sum(rate(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[5m]) and ignoring(le) rate(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[5m])) > 0))) / (1 - vector(0.95)))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{slo}}"
+        },
+        {
+          "refId": "B",
+          "expr": "vector(1)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": false,
+          "range": true,
+          "legendFormat": "1× budget pace"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "suffix:×",
+          "custom": {
+            "lineWidth": 2,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "1× budget pace"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "gray"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "1h error budget burn rate",
+      "type": "timeseries",
+      "description": "A burn rate of 1× spends exactly the allowed budget at the observed error ratio.",
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace((max(sre:login_burn_rate:ratio1h{namespace=~\"boutique|\"})), \"slo\", \"Login success\", \"__name__\", \".*\") or label_replace((((1 - (sum(rate(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success\"}[1h])) / (sum(rate(product_api_requests_total{namespace=~\"boutique|\",outcome=~\"success|system_failure\"}[1h])) > 0))) / (1 - vector(0.999)))), \"slo\", \"Product API success\", \"__name__\", \".*\") or label_replace((((1 - (sum(rate(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[1h])) / (sum(rate(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=\"+Inf\"}[1h]) and ignoring(le) rate(product_api_request_duration_seconds_bucket{namespace=~\"boutique|\",outcome=~\"success|system_failure\",le=~\"3([.]0)?\"}[1h])) > 0))) / (1 - vector(0.95)))), \"slo\", \"API latency > 3,000 ms\", \"__name__\", \".*\")",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": false,
+          "range": true,
+          "legendFormat": "{{slo}}"
+        },
+        {
+          "refId": "B",
+          "expr": "vector(1)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "instant": false,
+          "range": true,
+          "legendFormat": "1× budget pace"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "suffix:×",
+          "custom": {
+            "lineWidth": 2,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "1× budget pace"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "gray"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}

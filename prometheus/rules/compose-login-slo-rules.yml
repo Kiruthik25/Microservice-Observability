@@ -1,0 +1,267 @@
+groups:
+  - name: login-slo
+    interval: 1m
+
+    rules:
+
+      # SLO target
+      - record: sre:login_slo:target
+        expr: vector(0.999)
+
+      # SLA target
+      - record: sre:login_sla:target
+        expr: vector(0.999)
+
+      # Total successful login attempts
+      - record: sre:login_success:count30d
+        expr: |
+          sum(
+            increase(
+              auth_login_attempts_total{
+                job="auth",
+                outcome="success"
+              }[30d]
+            )
+          )
+
+      # Total failed login attempts
+      - record: sre:login_failure:count30d
+        expr: |
+          sum(
+            increase(
+              auth_login_attempts_total{
+                job="auth",
+                outcome="system_failure"
+              }[30d]
+            )
+          )
+
+      # Total eligible login attempts
+      - record: sre:login_eligible:count30d
+        expr: |
+          sre:login_success:count30d
+          +
+          sre:login_failure:count30d
+
+      # Actual login SLI
+      - record: sre:login_sli:ratio30d
+        expr: |
+          (
+            sre:login_success:count30d
+            /
+            sre:login_eligible:count30d
+          )
+          and on()
+          (sre:login_eligible:count30d > 0)
+
+      # SLO compliance: 1 = met, 0 = breached
+      - record: sre:login_slo:compliance
+        expr: |
+          sre:login_sli:ratio30d
+          >= bool
+          sre:login_slo:target
+
+      # SLA compliance: 1 = met, 0 = breached
+      - record: sre:login_sla:compliance
+        expr: |
+          sre:login_sli:ratio30d
+          >= bool
+          sre:login_sla:target
+
+      # Maximum allowed failed logins
+      - record: sre:login_budget_allowed:count30d
+        expr: |
+          sre:login_eligible:count30d
+          *
+          (1 - sre:login_slo:target)
+
+      # Error budget consumed ratio
+      - record: sre:login_budget_consumed:ratio30d
+        expr: |
+          (
+            sre:login_failure:count30d
+            /
+            sre:login_budget_allowed:count30d
+          )
+          and on()
+          (sre:login_budget_allowed:count30d > 0)
+
+      # Error budget remaining ratio
+      - record: sre:login_budget_remaining:ratio30d
+        expr: |
+          1 - sre:login_budget_consumed:ratio30d
+
+      # Remaining allowed failed logins
+      - record: sre:login_budget_remaining:count30d
+        expr: |
+          sre:login_budget_allowed:count30d
+          -
+          sre:login_failure:count30d
+
+      - record: sre:login_burn_rate:ratio5m
+        expr: |
+          (
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome="system_failure"
+                }[5m]
+              )
+            )
+            /
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome=~"success|system_failure"
+                }[5m]
+              )
+            )
+          )
+          /
+          (1 - sre:login_slo:target)
+
+      - record: sre:login_burn_rate:ratio30m
+        expr: |
+          (
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome="system_failure"
+                }[30m]
+              )
+            )
+            /
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome=~"success|system_failure"
+                }[30m]
+              )
+            )
+          )
+          /
+          (1 - sre:login_slo:target)
+
+      - record: sre:login_burn_rate:ratio1h
+        expr: |
+          (
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome="system_failure"
+                }[1h]
+              )
+            )
+            /
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome=~"success|system_failure"
+                }[1h]
+              )
+            )
+          )
+          /
+          (1 - sre:login_slo:target)
+
+      - record: sre:login_burn_rate:ratio2h
+        expr: |
+          (
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome="system_failure"
+                }[2h]
+              )
+            )
+            /
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome=~"success|system_failure"
+                }[2h]
+              )
+            )
+          )
+          /
+          (1 - sre:login_slo:target)
+
+      - record: sre:login_burn_rate:ratio6h
+        expr: |
+          (
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome="system_failure"
+                }[6h]
+              )
+            )
+            /
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome=~"success|system_failure"
+                }[6h]
+              )
+            )
+          )
+          /
+          (1 - sre:login_slo:target)
+
+      - record: sre:login_burn_rate:ratio24h
+        expr: |
+          (
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome="system_failure"
+                }[24h]
+              )
+            )
+            /
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome=~"success|system_failure"
+                }[24h]
+              )
+            )
+          )
+          /
+          (1 - sre:login_slo:target)
+
+      - record: sre:login_burn_rate:ratio3d
+        expr: |
+          (
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome="system_failure"
+                }[3d]
+              )
+            )
+            /
+            sum(
+              rate(
+                auth_login_attempts_total{
+                  job="auth",
+                  outcome=~"success|system_failure"
+                }[3d]
+              )
+            )
+          )
+          /
+          (1 - sre:login_slo:target)

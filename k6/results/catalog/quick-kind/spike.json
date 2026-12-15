@@ -1,0 +1,130 @@
+{
+  "profile": "spike",
+  "quick": true,
+  "baseUrl": "http://127.0.0.1:18376",
+  "settings": {
+    "executor": "ramping-arrival-rate",
+    "startRate": 5,
+    "stages": [
+      {
+        "duration": "2s",
+        "target": 15
+      },
+      {
+        "duration": "5s",
+        "target": 15
+      },
+      {
+        "duration": "2s",
+        "target": 5
+      },
+      {
+        "duration": "5s",
+        "target": 5
+      }
+    ],
+    "startTime": "52s",
+    "gracefulStop": "0s",
+    "timeUnit": "1s",
+    "preAllocatedVUs": 5,
+    "maxVUs": 20
+  },
+  "summary": {
+    "requests": 417,
+    "plannedWindowSeconds": 14,
+    "requestsPerSecondOverPlannedWindow": 29.785714285714285,
+    "p95Ms": 21.706612,
+    "failureRate": 0,
+    "droppedIterations": 0,
+    "failedThresholds": []
+  },
+  "metrics": {
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 5.019327315113919,
+        "count": 417
+      },
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 11.705723294964034,
+        "med": 13.141592,
+        "p(90)": 18.491873000000002,
+        "p(95)": 21.706612,
+        "p(99)": 29.50983027999994,
+        "max": 54.465015
+      },
+      "thresholds": {
+        "p(95)<=3000": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_failed": {
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 417
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        },
+        "rate<0.20": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default"
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 556,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate>0.99": {
+          "ok": true
+        }
+      }
+    },
+    "iterations": {
+      "thresholds": {
+        "count>=0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 139,
+        "rate": 1.673109105037973
+      }
+    },
+    "dropped_iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      }
+    }
+  }
+}
